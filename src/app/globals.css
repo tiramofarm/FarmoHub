@@ -1,0 +1,84 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* FARMO HUB 60-30-10 Color Tokens */
+  --color-sage-50: #f3f7f4;
+  --color-sage-100: #e3ece5;
+  --color-sage-200: #c7d9cb;
+  --color-sage-300: #9fc0a7;
+  --color-sage-400: #6d9773;
+  --color-sage-500: #557e5b;
+  --color-sage-600: #426448;
+  --color-sage-700: #35503a;
+
+  --color-forest-700: #135342;
+  --color-forest-800: #0f4536;
+  --color-forest-900: #0c3b2e;
+  --color-forest-950: #07241c;
+
+  --color-amber-300: #d8b588;
+  --color-amber-400: #c89d6b;
+  --color-amber-500: #bb8a52;
+  --color-amber-600: #9f713e;
+  --color-amber-700: #7f582e;
+}
+
+:root {
+  --bg-canvas: #f5f7f5;
+  --bg-surface: #ffffff;
+  --bg-subtle: #edf2ee;
+  --border-hairline: rgba(12, 59, 46, 0.11);
+  --text-primary: #0c2920;
+  --text-secondary: #3f584e;
+  --text-muted: #5d746b;
+  --brand-sage: #6d9773;
+  --brand-forest: #0c3b2e;
+  --brand-amber: #bb8a52;
+}
+
+.dark {
+  --bg-canvas: #071913;
+  --bg-surface: #0c261e;
+  --bg-subtle: #113328;
+  --border-hairline: rgba(199, 217, 203, 0.13);
+  --text-primary: #f0f5f1;
+  --text-secondary: #b9ccc0;
+  --text-muted: #88a394;
+  --brand-sage: #6d9773;
+  --brand-forest: #0c3b2e;
+  --brand-amber: #c89d6b;
+}
+
+html {
+  font-family: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

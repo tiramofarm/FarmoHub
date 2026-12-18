@@ -1,0 +1,487 @@
+{
+  "entities": {
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Global platform configuration and atomic First Admin Bootstrap lock.",
+      "type": "object",
+      "properties": {
+        "bootstrapCompleted": { "type": "boolean" },
+        "platformOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "platformOwnerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "primaryTenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "appVersion": { "type": "string", "maxLength": 32 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "currency": { "type": "string", "enum": ["IDR"] },
+        "allowExternalRegistrations": { "type": "boolean" },
+        "maintenanceNotice": { "type": "string", "maxLength": 240 },
+        "supportContact": { "type": "string", "maxLength": 160 },
+        "defaultTrialDays": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "bootstrapCompleted",
+        "platformOwnerUid",
+        "platformOwnerEmail",
+        "primaryTenantId",
+        "appVersion",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Global authenticated user profile across workspaces (PII restricted to owner or Platform Owner).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 512 },
+        "isPlatformOwner": { "type": "boolean" },
+        "themePreference": { "type": "string", "enum": ["light", "dark", "system"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "isPlatformOwner",
+        "themePreference",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Tenant": {
+      "title": "Tenant",
+      "description": "Isolated workspace (Tiramo Farm primary workspace or external tenant).",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "minLength": 2, "maxLength": 64 },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "status": { "type": "string", "enum": ["pending", "active", "suspended", "expired"] },
+        "isPrimaryWorkspace": { "type": "boolean" },
+        "planId": { "type": "string", "maxLength": 64 },
+        "subscriptionStatus": { "type": "string", "enum": ["active", "trial", "expired", "suspended"] },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "driveConnected": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "businessName",
+        "ownerUid",
+        "ownerEmail",
+        "status",
+        "isPrimaryWorkspace",
+        "planId",
+        "subscriptionStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantMembership": {
+      "title": "TenantMembership",
+      "description": "Maps a user UID to a specific isolated tenant workspace and role.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "roleId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$", "maxLength": 64 },
+        "roleName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["invited", "active", "disabled"] },
+        "dataScope": { "type": "string", "enum": ["all", "own_investor", "own_tasks"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "uid",
+        "email",
+        "roleId",
+        "roleName",
+        "status",
+        "dataScope",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantRegistration": {
+      "title": "TenantRegistration",
+      "description": "External tenant onboarding request awaiting Platform Owner approval.",
+      "type": "object",
+      "properties": {
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "contactPhone": { "type": "string", "minLength": 6, "maxLength": 32 },
+        "requestedPlanId": { "type": "string", "maxLength": 64 },
+        "applicantUid": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "businessName",
+        "ownerName",
+        "email",
+        "contactPhone",
+        "requestedPlanId",
+        "applicantUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoleDefinition": {
+      "title": "RoleDefinition",
+      "description": "Built-in or custom RBAC role scoped strictly to a tenant.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "roleId": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$", "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "isSystemRole": { "type": "boolean" },
+        "isActive": { "type": "boolean" },
+        "dataScope": { "type": "string", "enum": ["all", "own_investor", "own_tasks"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "roleId",
+        "name",
+        "isSystemRole",
+        "isActive",
+        "dataScope",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable append-only audit trail entry scoped to a tenant.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "activity": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "module": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "entityRef": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["success", "failed", "denied"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "actorUid",
+        "actorEmail",
+        "activity",
+        "module",
+        "status",
+        "createdAt"
+      ]
+    },
+    "WorkspaceSettings": {
+      "title": "WorkspaceSettings",
+      "description": "Tenant business identity, currency, timezone, and document numbering rules.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "businessName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "address": { "type": "string", "maxLength": 300 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "currency": { "type": "string", "enum": ["IDR"] },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "invoicePrefix": { "type": "string", "maxLength": 16 },
+        "poPrefix": { "type": "string", "maxLength": 16 },
+        "taxPercentDefault": { "type": "number" },
+        "bankAccountInfo": { "type": "string", "maxLength": 240 },
+        "logoDataUrl": { "type": "string", "maxLength": 400000 },
+        "backupSchedule": { "type": "string", "enum": ["manual", "daily", "weekly", "monthly"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "businessName",
+        "currency",
+        "timezone",
+        "invoicePrefix",
+        "updatedAt"
+      ]
+    },
+    "QuotaDailyCounter": {
+      "title": "QuotaDailyCounter",
+      "description": "Spark quota tracking counters for read/write/delete/storage alerts (60/75/85/95%).",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "maxLength": 10 },
+        "estimatedReads": { "type": "number" },
+        "estimatedWrites": { "type": "number" },
+        "estimatedDeletes": { "type": "number" },
+        "estimatedStorageBytes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "date",
+        "estimatedReads",
+        "estimatedWrites",
+        "estimatedDeletes",
+        "estimatedStorageBytes",
+        "updatedAt"
+      ]
+    },
+    "SubscriptionPlan": {
+      "title": "SubscriptionPlan",
+      "description": "Catalog of subscription plans managed by Platform Owner for tenant onboarding.",
+      "type": "object",
+      "properties": {
+        "planId": { "type": "string", "pattern": "^[a-z0-9-]+$", "minLength": 2, "maxLength": 64 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "audience": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "priceIdr": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "maxUsers": { "type": "number" },
+        "featuresSummary": { "type": "string", "minLength": 4, "maxLength": 280 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "planId",
+        "name",
+        "audience",
+        "priceIdr",
+        "durationDays",
+        "maxUsers",
+        "featuresSummary",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TenantSubscription": {
+      "title": "TenantSubscription",
+      "description": "Immutable subscription lifecycle history record for each tenant workspace.",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "minLength": 2, "maxLength": 64 },
+        "planId": { "type": "string", "pattern": "^[a-z0-9-]+$", "minLength": 2, "maxLength": 64 },
+        "startDate": { "type": "string", "format": "date-time" },
+        "endDate": { "type": "string", "format": "date-time" },
+        "status": { "type": "string", "enum": ["active", "trial", "expired", "suspended"] },
+        "actionType": { "type": "string", "enum": ["initial_activation", "renewal", "plan_change", "suspension", "reactivation"] },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tenantId",
+        "planId",
+        "startDate",
+        "endDate",
+        "status",
+        "actionType",
+        "actorUid",
+        "actorEmail",
+        "notes",
+        "createdAt"
+      ]
+    },
+    "SystemError": {
+      "title": "SystemError",
+      "description": "Sanitized server-side error telemetry for Platform Owner monitoring (no raw tokens/secrets).",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": ["string", "null"], "maxLength": 64 },
+        "module": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "code": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "safeMessage": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "status": { "type": "string", "enum": ["open", "resolved"] },
+        "resolvedBy": { "type": "string", "maxLength": 128 },
+        "resolvedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "module",
+        "code",
+        "safeMessage",
+        "status",
+        "createdAt"
+      ]
+    },
+    "TenantOperationalRecord": {
+      "title": "TenantOperationalRecord",
+      "description": "Server-mediated operational record scoped strictly to a tenant workspace (Finance, Investors, Production, Inventory, Trade, HR, Drive Metadata, Backup/Restore, Notifications).",
+      "type": "object",
+      "properties": {
+        "tenantId": { "type": "string", "pattern": "^[a-z0-9-]+$", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tenantId", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/platformSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Global platform settings and First Admin Bootstrap state."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Global user profile documents isolated by UID."
+    },
+    "/tenants/{tenantId}": {
+      "schema": { "$ref": "#/entities/Tenant" },
+      "description": "Registered tenant workspaces including primary tiramo-farm."
+    },
+    "/tenantMemberships/{membershipId}": {
+      "schema": { "$ref": "#/entities/TenantMembership" },
+      "description": "Per-workspace user memberships with composite ID {tenantId}_{uid}."
+    },
+    "/tenantRegistrations/{registrationId}": {
+      "schema": { "$ref": "#/entities/TenantRegistration" },
+      "description": "External tenant onboarding applications."
+    },
+    "/subscriptionPlans/{planId}": {
+      "schema": { "$ref": "#/entities/SubscriptionPlan" },
+      "description": "Platform subscription plan definitions for onboarding and lifecycle management."
+    },
+    "/tenantSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/TenantSubscription" },
+      "description": "Append-only subscription activation, renewal, suspension, and plan change history."
+    },
+    "/systemErrors/{errorId}": {
+      "schema": { "$ref": "#/entities/SystemError" },
+      "description": "Sanitized server error logs visible and resolvable only by Platform Owner."
+    },
+    "/quotaDailyCounters/{dateKey}": {
+      "schema": { "$ref": "#/entities/QuotaDailyCounter" },
+      "description": "Daily Spark Firestore quota estimates and per-tenant attribution."
+    },
+    "/tenants/{tenantId}/roles/{roleId}": {
+      "schema": { "$ref": "#/entities/RoleDefinition" },
+      "description": "Tenant-scoped RBAC roles (7 built-in + custom roles)."
+    },
+    "/tenants/{tenantId}/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Append-only immutable audit trail for each workspace."
+    },
+    "/tenants/{tenantId}/settings/{settingKey}": {
+      "schema": { "$ref": "#/entities/WorkspaceSettings" },
+      "description": "Tenant workspace configuration, document numbering, bank info, and backup schedule."
+    },
+    "/tenants/{tenantId}/notifications/{notifId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Server-mediated workspace notifications (stock alerts, harvest quality, backups, membership updates)."
+    },
+    "/tenants/{tenantId}/accounts/{accountId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Tenant Chart of Accounts for double-entry accounting."
+    },
+    "/tenants/{tenantId}/journalEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Balanced double-entry accounting journal entries (totalDebit == totalCredit)."
+    },
+    "/tenants/{tenantId}/cashTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Cash/bank inflow and outflow records linked to journal entries."
+    },
+    "/tenants/{tenantId}/payablesReceivables/{arApId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Accounts payable and receivable ledger with settlement tracking."
+    },
+    "/tenants/{tenantId}/fixedAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "CAPEX fixed assets with monthly straight-line depreciation tracking."
+    },
+    "/tenants/{tenantId}/investors/{investorId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Investor registry with 100% ownership cap and optional own_investor row scoping."
+    },
+    "/tenants/{tenantId}/investorTransactions/{txId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Investor capital deposits, withdrawals, and profit-share distributions."
+    },
+    "/tenants/{tenantId}/kumbungs/{kumbungId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Mushroom cultivation houses with baglog capacity enforcement."
+    },
+    "/tenants/{tenantId}/productionBatches/{batchId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Production batch lifecycle from persiapan to selesai with COGS & HPP/kg tracking."
+    },
+    "/tenants/{tenantId}/batchLogs/{logId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Daily monitoring logs (temperature, humidity, harvest kg, failed baglogs)."
+    },
+    "/tenants/{tenantId}/inventoryItems/{itemId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Warehouse SKUs with weighted-average valuation and anti-negative stock guard."
+    },
+    "/tenants/{tenantId}/stockMovements/{moveId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Inventory inflow, outflow, adjustment, and opname audit movements."
+    },
+    "/tenants/{tenantId}/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Supplier directory scoped to tenant."
+    },
+    "/tenants/{tenantId}/purchaseOrders/{poId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Purchase orders with atomic sequence numbering and inventory/ledger integration."
+    },
+    "/tenants/{tenantId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Customer directory scoped to tenant."
+    },
+    "/tenants/{tenantId}/salesInvoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Sales invoices with atomic numbering, idempotency, AR/ledger sync, and PDF/PNG/Excel export."
+    },
+    "/tenants/{tenantId}/employees/{employeeId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Employee profiles supporting own_tasks row-level scoping."
+    },
+    "/tenants/{tenantId}/workAssignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Operational work assignments linked to employees and kumbungs."
+    },
+    "/tenants/{tenantId}/attendances/{attendanceId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Daily employee attendance records."
+    },
+    "/tenants/{tenantId}/payrollRuns/{payrollId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Monthly payroll records automatically journalized to salary expense."
+    },
+    "/tenants/{tenantId}/driveIntegration/{docId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Server-only encrypted AES-256-GCM Google Drive OAuth refresh token and 8 subfolder IDs (blocked from client SDK and backups)."
+    },
+    "/tenants/{tenantId}/driveFiles/{fileId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Tenant-isolated Google Drive uploaded file ownership metadata."
+    },
+    "/tenants/{tenantId}/backupHistory/{backupId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Application-level JSON backup history with SHA-256 integrity checksums."
+    },
+    "/tenants/{tenantId}/restoreHistory/{restoreId}": {
+      "schema": { "$ref": "#/entities/TenantOperationalRecord" },
+      "description": "Staged restore audit logs and validation reports."
+    }
+  }
+}

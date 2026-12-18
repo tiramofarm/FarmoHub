@@ -1,0 +1,474 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // PILLAR 1: GLOBAL DEFAULT-DENY SAFETY NET
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // PRIMITIVE HELPERS (Denial-of-Wallet order: Auth -> Static -> Relational)
+    // =========================================================================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTenantSlug(id) {
+      return id is string && id.size() >= 2 && id.size() <= 64 && id.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isPlatformOwner() {
+      return isVerifiedUser()
+        && exists(/databases/$(database)/documents/platformSettings/global)
+        && get(/databases/$(database)/documents/platformSettings/global).data.bootstrapCompleted == true
+        && get(/databases/$(database)/documents/platformSettings/global).data.platformOwnerUid == request.auth.uid;
+    }
+
+    function isAuthorizedBootstrapOwner() {
+      return isVerifiedUser()
+        && request.auth.token.email == 'tiramofarm@gmail.com'
+        && !exists(/databases/$(database)/documents/platformSettings/global);
+    }
+
+    function isActiveTenantMember(tenantId) {
+      return isVerifiedUser()
+        && isValidTenantSlug(tenantId)
+        && exists(/databases/$(database)/documents/tenantMemberships/$(tenantId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/tenantMemberships/$(tenantId + '_' + request.auth.uid)).data.status == 'active'
+        && get(/databases/$(database)/documents/tenantMemberships/$(tenantId + '_' + request.auth.uid)).data.tenantId == tenantId;
+    }
+
+    function isTenantSuperAdmin(tenantId) {
+      return isActiveTenantMember(tenantId)
+        && get(/databases/$(database)/documents/tenantMemberships/$(tenantId + '_' + request.auth.uid)).data.roleId == 'tenant_super_admin';
+    }
+
+    // =========================================================================
+    // VALIDATION BLUEPRINTS (Anti-Update-Gap Helpers)
+    // =========================================================================
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'isPlatformOwner',
+          'themePreference', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL',
+          'isPlatformOwner', 'themePreference', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == uid
+        && isValidString(data.email, 3, 254)
+        && isValidString(data.displayName, 1, 120)
+        && (!('photoURL' in data) || isValidString(data.photoURL, 0, 512))
+        && data.isPlatformOwner is bool
+        && data.themePreference in ['light', 'dark', 'system']
+        && data.status in ['active', 'suspended']
+        && isValidString(data.createdAt, 10, 64)
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidTenant(data, tenantId) {
+      return data.keys().hasAll([
+          'tenantId', 'businessName', 'ownerUid', 'ownerEmail', 'status',
+          'isPrimaryWorkspace', 'planId', 'subscriptionStatus',
+          'startDate', 'endDate', 'driveConnected', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'businessName', 'ownerUid', 'ownerEmail', 'status',
+          'isPrimaryWorkspace', 'planId', 'subscriptionStatus',
+          'startDate', 'endDate', 'driveConnected', 'createdAt', 'updatedAt'
+        ])
+        && data.tenantId == tenantId
+        && isValidString(data.businessName, 2, 140)
+        && isValidId(data.ownerUid)
+        && isValidString(data.ownerEmail, 3, 254)
+        && data.status in ['pending', 'active', 'suspended', 'expired']
+        && data.isPrimaryWorkspace is bool
+        && isValidString(data.planId, 2, 64)
+        && data.subscriptionStatus in ['active', 'trial', 'expired', 'suspended']
+        && isValidString(data.startDate, 10, 64)
+        && isValidString(data.endDate, 10, 64)
+        && data.driveConnected is bool
+        && isValidString(data.createdAt, 10, 64)
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'businessName', 'ownerName', 'email', 'contactPhone',
+          'requestedPlanId', 'applicantUid', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'businessName', 'ownerName', 'email', 'contactPhone',
+          'requestedPlanId', 'applicantUid', 'status', 'notes',
+          'rejectionReason', 'reviewedBy', 'reviewedAt', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.businessName, 2, 140)
+        && isValidString(data.ownerName, 2, 120)
+        && isValidString(data.email, 3, 254)
+        && isValidString(data.contactPhone, 6, 32)
+        && isValidTenantSlug(data.requestedPlanId)
+        && isValidId(data.applicantUid)
+        && data.status in ['pending', 'approved', 'rejected']
+        && (!('notes' in data) || isValidString(data.notes, 0, 500))
+        && (!('rejectionReason' in data) || isValidString(data.rejectionReason, 0, 300))
+        && (!('reviewedBy' in data) || isValidId(data.reviewedBy))
+        && (!('reviewedAt' in data) || isValidString(data.reviewedAt, 10, 64))
+        && isValidString(data.createdAt, 10, 64)
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidRole(data, tenantId, roleId) {
+      return data.keys().hasAll([
+          'tenantId', 'roleId', 'name', 'description', 'isSystemRole',
+          'isActive', 'dataScope', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'roleId', 'name', 'description', 'isSystemRole',
+          'isActive', 'dataScope', 'permissions', 'createdAt', 'updatedAt'
+        ])
+        && data.tenantId == tenantId
+        && data.roleId == roleId
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.description, 0, 240)
+        && data.isSystemRole is bool
+        && data.isActive is bool
+        && data.dataScope in ['all', 'own_investor', 'own_tasks']
+        && data.permissions is map
+        && isValidString(data.createdAt, 10, 64)
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidWorkspaceSettings(data, tenantId) {
+      return data.keys().hasAll([
+          'tenantId', 'businessName', 'address', 'phone', 'email',
+          'currency', 'timezone', 'invoicePrefix', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'businessName', 'address', 'phone', 'email',
+          'currency', 'timezone', 'invoicePrefix', 'poPrefix',
+          'taxPercentDefault', 'bankAccountInfo', 'logoDataUrl',
+          'backupSchedule', 'updatedAt'
+        ])
+        && data.tenantId == tenantId
+        && isValidString(data.businessName, 2, 140)
+        && isValidString(data.address, 0, 300)
+        && isValidString(data.phone, 0, 32)
+        && isValidString(data.email, 3, 254)
+        && data.currency == 'IDR'
+        && isValidString(data.timezone, 3, 64)
+        && isValidString(data.invoicePrefix, 1, 16)
+        && (!('poPrefix' in data) || isValidString(data.poPrefix, 1, 16))
+        && (!('taxPercentDefault' in data) || (data.taxPercentDefault is number && data.taxPercentDefault >= 0 && data.taxPercentDefault <= 100))
+        && (!('bankAccountInfo' in data) || isValidString(data.bankAccountInfo, 0, 240))
+        && (!('logoDataUrl' in data) || isValidString(data.logoDataUrl, 0, 400000))
+        && (!('backupSchedule' in data) || data.backupSchedule in ['manual', 'daily', 'weekly', 'monthly'])
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidActivityLog(data, tenantId) {
+      return data.keys().hasAll([
+          'tenantId', 'actorUid', 'actorEmail', 'activity',
+          'module', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'actorUid', 'actorEmail', 'activity',
+          'module', 'entityRef', 'status', 'createdAt'
+        ])
+        && data.tenantId == tenantId
+        && data.actorUid == request.auth.uid
+        && isValidString(data.actorEmail, 3, 254)
+        && isValidString(data.activity, 2, 160)
+        && isValidString(data.module, 2, 64)
+        && (!('entityRef' in data) || isValidString(data.entityRef, 0, 128))
+        && data.status in ['success', 'failed', 'denied']
+        && isValidString(data.createdAt, 10, 64);
+    }
+
+    function isValidSubscriptionPlan(data, planId) {
+      return data.keys().hasAll([
+          'planId', 'name', 'audience', 'priceIdr', 'durationDays',
+          'maxUsers', 'featuresSummary', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'planId', 'name', 'audience', 'priceIdr', 'durationDays',
+          'maxUsers', 'featuresSummary', 'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.planId == planId
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.audience, 4, 160)
+        && data.priceIdr is number && data.priceIdr >= 0 && data.priceIdr <= 1000000000
+        && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3650
+        && data.maxUsers is int && data.maxUsers >= 1 && data.maxUsers <= 10000
+        && isValidString(data.featuresSummary, 4, 280)
+        && data.isActive is bool
+        && isValidString(data.createdAt, 10, 64)
+        && isValidString(data.updatedAt, 10, 64);
+    }
+
+    function isValidTenantSubscription(data) {
+      return data.keys().hasAll([
+          'tenantId', 'planId', 'startDate', 'endDate', 'status',
+          'actionType', 'actorUid', 'actorEmail', 'notes', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'planId', 'startDate', 'endDate', 'status',
+          'actionType', 'actorUid', 'actorEmail', 'notes', 'createdAt'
+        ])
+        && isValidTenantSlug(data.tenantId)
+        && isValidTenantSlug(data.planId)
+        && isValidString(data.startDate, 10, 64)
+        && isValidString(data.endDate, 10, 64)
+        && data.status in ['active', 'trial', 'expired', 'suspended']
+        && data.actionType in ['initial_activation', 'renewal', 'plan_change', 'suspension', 'reactivation']
+        && isValidId(data.actorUid)
+        && isValidString(data.actorEmail, 3, 254)
+        && isValidString(data.notes, 0, 240)
+        && isValidString(data.createdAt, 10, 64);
+    }
+
+    function isValidSystemErrorUpdate(data) {
+      return data.keys().hasAll([
+          'tenantId', 'module', 'code', 'safeMessage', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'tenantId', 'module', 'code', 'safeMessage', 'status',
+          'resolvedBy', 'resolvedAt', 'createdAt'
+        ])
+        && (data.tenantId == null || isValidTenantSlug(data.tenantId))
+        && isValidString(data.module, 1, 64)
+        && isValidString(data.code, 1, 64)
+        && isValidString(data.safeMessage, 1, 280)
+        && data.status in ['open', 'resolved']
+        && (!('resolvedBy' in data) || isValidString(data.resolvedBy, 0, 128))
+        && (!('resolvedAt' in data) || isValidString(data.resolvedAt, 0, 64))
+        && isValidString(data.createdAt, 10, 64);
+    }
+
+    // =========================================================================
+    // GLOBAL COLLECTIONS
+    // =========================================================================
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId) && isPlatformOwner();
+      allow list: if false;
+      allow create: if settingId == 'global' && isAuthorizedBootstrapOwner();
+      allow update: if settingId == 'global' && isPlatformOwner();
+      allow delete: if false;
+    }
+
+    // PII Isolation: users/{uid} readable ONLY by owner or Platform Owner
+    match /users/{uid} {
+      allow get: if isValidId(uid) && isVerifiedUser()
+        && (request.auth.uid == uid || isPlatformOwner());
+      allow list: if false;
+      allow create: if isValidId(uid)
+        && isVerifiedUser()
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming(), uid)
+        && incoming().isPlatformOwner == false
+        && incoming().status == 'active';
+      allow update: if isValidId(uid)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && (
+          isPlatformOwner() ||
+          (
+            request.auth.uid == uid
+            && incoming().isPlatformOwner == existing().isPlatformOwner
+            && incoming().status == existing().status
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'themePreference', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Tenant workspaces managed by Platform Owner (Admin SDK handles atomic provisioning)
+    match /tenants/{tenantId} {
+      allow get: if isValidTenantSlug(tenantId)
+        && (isActiveTenantMember(tenantId) || isPlatformOwner());
+      allow list: if isPlatformOwner();
+      allow create: if isValidTenantSlug(tenantId)
+        && isValidTenant(incoming(), tenantId)
+        && isPlatformOwner();
+      allow update: if isValidTenantSlug(tenantId)
+        && isValidTenant(incoming(), tenantId)
+        && incoming().tenantId == existing().tenantId
+        && incoming().createdAt == existing().createdAt
+        && isPlatformOwner();
+      allow delete: if isValidTenantSlug(tenantId)
+        && isPlatformOwner()
+        && existing().isPrimaryWorkspace == false;
+
+      // Server-only OAuth credentials — NEVER readable or writable from client SDK
+      match /driveIntegration/{docId} {
+        allow read, write: if false;
+      }
+
+      // Tenant RBAC roles
+      match /roles/{roleId} {
+        allow get: if isValidTenantSlug(tenantId) && isValidId(roleId)
+          && isActiveTenantMember(tenantId);
+        allow list: if isValidTenantSlug(tenantId)
+          && isActiveTenantMember(tenantId)
+          && resource.data.tenantId == tenantId;
+        allow create: if isValidTenantSlug(tenantId) && isValidId(roleId)
+          && isValidRole(incoming(), tenantId, roleId)
+          && isTenantSuperAdmin(tenantId);
+        allow update: if isValidTenantSlug(tenantId) && isValidId(roleId)
+          && isValidRole(incoming(), tenantId, roleId)
+          && incoming().tenantId == existing().tenantId
+          && incoming().roleId == existing().roleId
+          && incoming().createdAt == existing().createdAt
+          && isTenantSuperAdmin(tenantId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'isActive', 'dataScope', 'permissions', 'updatedAt']);
+        allow delete: if isValidTenantSlug(tenantId) && isValidId(roleId)
+          && isTenantSuperAdmin(tenantId)
+          && existing().isSystemRole == false;
+      }
+
+      // Append-only Immutable Activity Logs
+      match /activityLogs/{logId} {
+        allow get: if isValidTenantSlug(tenantId) && isValidId(logId)
+          && isActiveTenantMember(tenantId);
+        allow list: if isValidTenantSlug(tenantId)
+          && isActiveTenantMember(tenantId)
+          && resource.data.tenantId == tenantId;
+        allow create: if isValidTenantSlug(tenantId) && isValidId(logId)
+          && isValidActivityLog(incoming(), tenantId)
+          && isActiveTenantMember(tenantId);
+        allow update, delete: if false;
+      }
+
+      // Tenant Settings
+      match /settings/{settingKey} {
+        allow get: if isValidTenantSlug(tenantId) && isValidId(settingKey)
+          && isActiveTenantMember(tenantId);
+        allow list: if false;
+        allow create: if isValidTenantSlug(tenantId) && isValidId(settingKey)
+          && isValidWorkspaceSettings(incoming(), tenantId)
+          && isTenantSuperAdmin(tenantId);
+        allow update: if isValidTenantSlug(tenantId) && isValidId(settingKey)
+          && isValidWorkspaceSettings(incoming(), tenantId)
+          && incoming().tenantId == existing().tenantId
+          && isTenantSuperAdmin(tenantId)
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'businessName', 'address', 'phone', 'email', 'timezone',
+            'invoicePrefix', 'poPrefix', 'taxPercentDefault',
+            'bankAccountInfo', 'logoDataUrl', 'backupSchedule', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Server-mediated operational collections (RBAC + row-level scoping + accounting/stock invariants enforced strictly via Next.js Admin SDK API routes)
+      match /{operationalCol}/{docId} {
+        allow read, write: if false;
+      }
+    }
+
+    // Tenant Memberships — strictly scoped to member or Platform Owner; client cannot self-assign
+    match /tenantMemberships/{membershipId} {
+      allow get: if isValidId(membershipId) && isVerifiedUser()
+        && (resource.data.uid == request.auth.uid || isPlatformOwner());
+      allow list: if isVerifiedUser()
+        && (resource.data.uid == request.auth.uid || isPlatformOwner());
+      allow create, update, delete: if isValidId(membershipId) && isPlatformOwner();
+    }
+
+    // External Tenant Registrations
+    match /tenantRegistrations/{registrationId} {
+      allow get: if isValidId(registrationId) && isVerifiedUser()
+        && (resource.data.applicantUid == request.auth.uid || isPlatformOwner());
+      allow list: if isVerifiedUser()
+        && (resource.data.applicantUid == request.auth.uid || isPlatformOwner());
+      allow create: if isValidId(registrationId)
+        && isVerifiedUser()
+        && isValidRegistration(incoming())
+        && incoming().applicantUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().email == request.auth.token.email;
+      allow update: if isValidId(registrationId)
+        && isValidRegistration(incoming())
+        && incoming().applicantUid == existing().applicantUid
+        && incoming().createdAt == existing().createdAt
+        && existing().status == 'pending'
+        && isPlatformOwner()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'rejectionReason', 'reviewedBy', 'reviewedAt', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Subscription Plans Catalog — active plans readable by verified users; managed only by Platform Owner
+    match /subscriptionPlans/{planId} {
+      allow get: if isValidTenantSlug(planId) && (resource.data.isActive == true || isPlatformOwner());
+      allow list: if resource.data.isActive == true || isPlatformOwner();
+      allow create: if isValidTenantSlug(planId)
+        && isValidSubscriptionPlan(incoming(), planId)
+        && isPlatformOwner();
+      allow update: if isValidTenantSlug(planId)
+        && isValidSubscriptionPlan(incoming(), planId)
+        && incoming().planId == existing().planId
+        && incoming().createdAt == existing().createdAt
+        && isPlatformOwner();
+      allow delete: if false;
+    }
+
+    // Tenant Subscription History — append-only by Platform Owner; readable by Platform Owner or tenant Super Admin
+    match /tenantSubscriptions/{subId} {
+      allow get: if isValidId(subId) && (
+        isPlatformOwner() || isTenantSuperAdmin(resource.data.tenantId)
+      );
+      allow list: if isPlatformOwner() || isTenantSuperAdmin(resource.data.tenantId);
+      allow create: if isValidId(subId)
+        && isValidTenantSubscription(incoming())
+        && isPlatformOwner();
+      allow update, delete: if false;
+    }
+
+    // Sanitized System Errors — Platform Owner read/resolve only; created strictly by server Admin SDK
+    match /systemErrors/{errorId} {
+      allow get, list: if isPlatformOwner();
+      allow create: if false;
+      allow update: if isValidId(errorId)
+        && isValidSystemErrorUpdate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().module == existing().module
+        && incoming().code == existing().code
+        && incoming().safeMessage == existing().safeMessage
+        && incoming().tenantId == existing().tenantId
+        && isPlatformOwner()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'resolvedBy', 'resolvedAt']);
+      allow delete: if false;
+    }
+
+    // Spark Quota Daily Counters — Platform Owner read-only; written by server Admin SDK
+    match /quotaDailyCounters/{dateKey} {
+      allow get, list: if isPlatformOwner();
+      allow create, update, delete: if false;
+    }
+  }
+}

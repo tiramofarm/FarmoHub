@@ -1,0 +1,6 @@
+{
+  "name": "FARMO HUB",
+  "description": "Integrated Mushroom Management System — Platform manajemen usaha budidaya jamur multi-tenant berbasis Firebase Spark Only dengan isolasi tenant, RBAC granular, akuntansi terintegrasi, Google Drive per tenant, serta Backup & Restore.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
