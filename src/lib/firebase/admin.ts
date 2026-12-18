@@ -13,6 +13,7 @@ import {
   isValidFirebaseProjectId,
   isValidPemPrivateKey,
 } from '@/lib/env';
+import { DEFAULT_PUBLIC_FIREBASE_CONFIG } from '@/lib/firebase/config';
 
 if (typeof window !== 'undefined') {
   throw new Error('Firebase Admin SDK dilarang diakses dari lingkungan browser.');
@@ -43,7 +44,7 @@ export function getFirebaseAdminStatus(): {
     ? adminProjectId
     : isValidFirebaseProjectId(publicProjectId)
       ? publicProjectId
-      : null;
+      : DEFAULT_PUBLIC_FIREBASE_CONFIG.projectId;
 
   const rawClientEmail = cleanEnvValue(
     process.env.FIREBASE_ADMIN_CLIENT_EMAIL,

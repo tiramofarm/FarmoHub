@@ -23,8 +23,10 @@ const initialResolved = resolvePublicFirebaseConfig({
   NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
   NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
   NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+  NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
   NEXT_PUBLIC_FIREBASE_DATABASE_ID: process.env.NEXT_PUBLIC_FIREBASE_DATABASE_ID,
 });
 
@@ -37,6 +39,7 @@ export let isFirebaseClientConfigured = initialResolved.configured;
 let cachedApp: FirebaseApp | null = null;
 let cachedAuth: Auth | null = null;
 let cachedDb: Firestore | null = null;
+let analyticsInitialized = false;
 
 export function hydrateClientFirebaseConfig(config: PublicFirebaseConfig | null): boolean {
   if (!config) return isFirebaseClientConfigured;
@@ -44,8 +47,10 @@ export function hydrateClientFirebaseConfig(config: PublicFirebaseConfig | null)
     NEXT_PUBLIC_FIREBASE_API_KEY: config.apiKey,
     NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: config.authDomain,
     NEXT_PUBLIC_FIREBASE_PROJECT_ID: config.projectId,
+    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: config.storageBucket,
     NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: config.messagingSenderId,
     NEXT_PUBLIC_FIREBASE_APP_ID: config.appId,
+    NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID: config.measurementId,
     NEXT_PUBLIC_FIREBASE_DATABASE_ID: config.databaseId,
   });
   if (!resolved.configured) return false;
@@ -71,14 +76,31 @@ export function getClientFirebase(): {
             apiKey: runtimeConfig.apiKey,
             authDomain: runtimeConfig.authDomain,
             projectId: runtimeConfig.projectId,
+            storageBucket: runtimeConfig.storageBucket,
             messagingSenderId: runtimeConfig.messagingSenderId,
             appId: runtimeConfig.appId,
+            measurementId: runtimeConfig.measurementId,
           });
     cachedAuth = getAuth(cachedApp);
     cachedDb =
       runtimeConfig.databaseId && runtimeConfig.databaseId !== '(default)'
         ? getFirestore(cachedApp, runtimeConfig.databaseId)
         : getFirestore(cachedApp);
+
+    // Initialize Firebase Analytics safely only in browser environments that support it
+    if (typeof window !== 'undefined' && !analyticsInitialized && runtimeConfig.measurementId) {
+      analyticsInitialized = true;
+      const appInstance = cachedApp;
+      import('firebase/analytics')
+        .then(async ({ getAnalytics, isSupported }) => {
+          if (await isSupported()) {
+            getAnalytics(appInstance);
+          }
+        })
+        .catch(() => {
+          // Ignore analytics initialization errors (e.g. ad blockers / restricted iframes)
+        });
+    }
   }
   return { app: cachedApp, auth: cachedAuth, db: cachedDb };
 }
@@ -96,7 +118,7 @@ export function translateFirebaseAuthError(error: unknown): string {
   switch (code) {
     case 'auth/invalid-api-key':
     case 'auth/configuration-not-found':
-      return 'Kunci konfigurasi Firebase Client (NEXT_PUBLIC_FIREBASE_*) belum valid. Periksa kembali nilai dari Firebase Console → Project Settings.';
+      return 'Kunci konfigurasi Firebase Client belum valid. Periksa kembali nilai dari Firebase Console → Project Settings.';
     case 'auth/unauthorized-domain':
       return `Domain "${host}" belum didaftarkan di Firebase Console → Authentication → Settings → Authorized domains. Tambahkan domain ini terlebih dahulu lalu coba login kembali.`;
     case 'auth/operation-not-allowed':
@@ -119,7 +141,7 @@ export async function signInWithGooglePopup() {
   const { auth } = getClientFirebase();
   if (!auth) {
     throw new Error(
-      'Konfigurasi Firebase Client (NEXT_PUBLIC_FIREBASE_*) belum diisi dengan kredensial proyek Firebase pribadi Anda.'
+      'Konfigurasi Firebase Client belum lengkap.'
     );
   }
   try {

@@ -1,9 +1,13 @@
+import { DEFAULT_PUBLIC_FIREBASE_CONFIG } from '@/lib/firebase/config';
+
 export interface PublicFirebaseConfig {
   apiKey: string;
   authDomain: string;
   projectId: string;
+  storageBucket?: string;
   messagingSenderId: string;
   appId: string;
+  measurementId?: string;
   databaseId: string;
 }
 
@@ -78,22 +82,35 @@ export function resolvePublicFirebaseConfig(env: Record<string, string | undefin
   configured: boolean;
   missingKeys: string[];
 } {
-  const apiKey = cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_API_KEY, 'NEXT_PUBLIC_FIREBASE_API_KEY');
-  const authDomain = cleanEnvValue(
-    env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN'
-  );
-  const projectId = cleanEnvValue(
-    env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    'NEXT_PUBLIC_FIREBASE_PROJECT_ID'
-  );
-  const messagingSenderId = cleanEnvValue(
-    env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'
-  );
-  const appId = cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_APP_ID, 'NEXT_PUBLIC_FIREBASE_APP_ID');
+  const apiKey =
+    cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_API_KEY, 'NEXT_PUBLIC_FIREBASE_API_KEY') ||
+    DEFAULT_PUBLIC_FIREBASE_CONFIG.apiKey;
+  const authDomain =
+    cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN, 'NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN') ||
+    DEFAULT_PUBLIC_FIREBASE_CONFIG.authDomain;
+  const projectId =
+    cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_PROJECT_ID, 'NEXT_PUBLIC_FIREBASE_PROJECT_ID') ||
+    DEFAULT_PUBLIC_FIREBASE_CONFIG.projectId;
+  const storageBucket =
+    cleanEnvValue(
+      env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+      'NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET'
+    ) || DEFAULT_PUBLIC_FIREBASE_CONFIG.storageBucket;
+  const messagingSenderId =
+    cleanEnvValue(
+      env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+      'NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID'
+    ) || DEFAULT_PUBLIC_FIREBASE_CONFIG.messagingSenderId;
+  const appId =
+    cleanEnvValue(env.NEXT_PUBLIC_FIREBASE_APP_ID, 'NEXT_PUBLIC_FIREBASE_APP_ID') ||
+    DEFAULT_PUBLIC_FIREBASE_CONFIG.appId;
+  const measurementId =
+    cleanEnvValue(
+      env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
+      'NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID'
+    ) || DEFAULT_PUBLIC_FIREBASE_CONFIG.measurementId;
   const databaseId = getValidDatabaseId(
-    env.NEXT_PUBLIC_FIREBASE_DATABASE_ID,
+    env.NEXT_PUBLIC_FIREBASE_DATABASE_ID || DEFAULT_PUBLIC_FIREBASE_CONFIG.databaseId,
     'NEXT_PUBLIC_FIREBASE_DATABASE_ID'
   );
 
@@ -106,7 +123,16 @@ export function resolvePublicFirebaseConfig(env: Record<string, string | undefin
   if (!isValidFirebaseAppId(appId)) missingKeys.push('NEXT_PUBLIC_FIREBASE_APP_ID');
 
   return {
-    config: { apiKey, authDomain, projectId, messagingSenderId, appId, databaseId },
+    config: {
+      apiKey,
+      authDomain,
+      projectId,
+      storageBucket,
+      messagingSenderId,
+      appId,
+      measurementId,
+      databaseId,
+    },
     configured: missingKeys.length === 0,
     missingKeys,
   };

@@ -206,12 +206,14 @@ export function LoginPortal() {
                   {firebaseNotConfigured ? (
                     <div className="mt-5 rounded-xl border border-[#BB8A52]/40 bg-[#BB8A52]/10 p-4 text-xs leading-relaxed text-[var(--text-primary)]">
                       <p className="font-semibold text-[#7F582E] dark:text-[#D8B588]">
-                        Konfigurasi Proyek Firebase Pribadi Belum Terisi
+                        {health.clientConfigured
+                          ? 'Firebase Web (farmohub) Aktif — Lengkapi Kunci Admin SDK Server'
+                          : 'Konfigurasi Proyek Firebase Pribadi Belum Terisi'}
                       </p>
                       <p className="mt-1 text-[var(--text-secondary)]">
-                        Login Google membutuhkan kredensial proyek Firebase Spark pribadi Anda.
-                        Tambahkan variabel berikut di panel <strong>Secrets</strong> AI Studio
-                        (atau <code className="font-mono">.env.local</code> / Vercel / Netlify):
+                        {health.clientConfigured
+                          ? 'Login Google di browser sudah terhubung ke proyek farmohub. Untuk memverifikasi sesi dan menyimpan data Firestore di server, tambahkan kredensial Service Account berikut di panel Secrets AI Studio (atau .env.local / Vercel / Netlify):'
+                          : 'Login Google membutuhkan kredensial proyek Firebase Spark pribadi Anda. Tambahkan variabel berikut di panel Secrets AI Studio (atau .env.local / Vercel / Netlify):'}
                       </p>
                       {health.missingClientKeys.length > 0 ? (
                         <p className="mt-2 font-mono text-[11px] text-[#7F582E] dark:text-[#D8B588]">
@@ -220,7 +222,7 @@ export function LoginPortal() {
                       ) : null}
                       {health.missingAdminKeys.length > 0 ? (
                         <p className="mt-1 font-mono text-[11px] text-[#7F582E] dark:text-[#D8B588]">
-                          Admin: {health.missingAdminKeys.join(', ')}
+                          Server Admin: {health.missingAdminKeys.join(', ')}
                         </p>
                       ) : null}
                       {typeof window !== 'undefined' ? (
@@ -459,10 +461,13 @@ export function LoginPortal() {
                 ? 'Memeriksa...'
                 : health.clientConfigured && health.adminConfigured
                   ? 'Terhubung'
-                  : 'Belum Dikonfigurasi'}
+                  : health.clientConfigured
+                    ? 'Web Aktif · Butuh Admin Key'
+                    : 'Belum Dikonfigurasi'}
             </p>
             <p className="mt-1 text-xs text-[var(--text-secondary)]">
-              DB: <span className="font-mono">{health?.databaseId ?? '(default)'}</span>
+              Proyek: <span className="font-mono">farmohub</span> · DB:{' '}
+              <span className="font-mono">{health?.databaseId ?? '(default)'}</span>
             </p>
           </div>
           <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
